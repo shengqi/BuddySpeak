@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 运行时数据（配置、队列、日志、浏览器资料，绝不入库）
+*.log
+jobs/
+done.log
+config.json
+panel_url.txt
+panel_error.log
+panel_launcher.log
+browser-profile/
+settings.backups/
+*.bak*
+*.bak_*
+
+# 编辑器 / 系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# 本地环境
+.env
+.env.*

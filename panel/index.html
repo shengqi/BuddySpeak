@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>任务语音播报 · 控制面板</title>
+<style>
+  :root {
+    --bg: #17181c;
+    --bg2: #1f2127;
+    --bg3: #262931;
+    --line: #32353f;
+    --text: #e8eaf0;
+    --muted: #9aa0ad;
+    --accent: #4f8cff;
+    --accent2: #2f6fe0;
+    --green: #35c98a;
+    --red: #ff5d6c;
+    --amber: #f0b429;
+    --chip: #2a2d36;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.55 "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 20px 12px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, #1c1e24, #17181c);
+    flex: none;
+  }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; letter-spacing: .5px; }
+  header .sub { color: var(--muted); font-size: 12px; }
+  .spacer { flex: 1; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border-radius: 999px;
+    background: var(--chip); color: var(--muted); font-size: 12px;
+    border: 1px solid var(--line);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #666; display: inline-block; }
+  .dot.on { background: var(--green); box-shadow: 0 0 8px rgba(53,201,138,.7); }
+  .dot.off { background: #666; }
+  nav.tabs {
+    display: flex; gap: 4px; padding: 10px 20px 0; border-bottom: 1px solid var(--line);
+    background: #191b20; flex: none;
+  }
+  nav.tabs button {
+    background: transparent; border: 0; color: var(--muted); padding: 9px 16px 10px;
+    font: inherit; cursor: pointer; border-bottom: 2px solid transparent; border-radius: 8px 8px 0 0;
+  }
+  nav.tabs button:hover { color: var(--text); background: rgba(255,255,255,.03); }
+  nav.tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
+  main { flex: 1; overflow: auto; padding: 18px 20px 28px; }
+  section { display: none; }
+  section.active { display: block; }
+  .card {
+    background: var(--bg2); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 16px 18px; margin-bottom: 14px;
+  }
+  .card h2 { font-size: 14px; margin: 0 0 4px; font-weight: 600; }
+  .card .hint { color: var(--muted); font-size: 12px; margin-bottom: 12px; }
+  .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .row + .row { margin-top: 12px; }
+  .label { width: 96px; color: var(--muted); flex: none; font-size: 13px; }
+
+  /* switch */
+  .switch { position: relative; width: 42px; height: 24px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch .track {
+    position: absolute; inset: 0; border-radius: 999px; background: #3a3e48; transition: .18s; cursor: pointer;
+  }
+  .switch .track:before {
+    content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px;
+    border-radius: 50%; background: #cfd3dc; transition: .18s;
+  }
+  .switch input:checked + .track { background: var(--accent2); }
+  .switch input:checked + .track:before { transform: translateX(18px); background: #fff; }
+
+  .client-card {
+    display: flex; align-items: center; gap: 14px; padding: 14px 16px;
+    border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg3);
+    flex: 1; min-width: 260px;
+  }
+  .client-card .name { font-weight: 600; font-size: 15px; }
+  .client-card .desc { color: var(--muted); font-size: 12px; }
+  .client-card .icon {
+    width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center;
+    background: #2e3340; font-size: 18px; font-weight: 700; color: #cfe0ff; flex: none;
+  }
+  .client-card.on { border-color: rgba(79,140,255,.55); }
+
+  /* voices */
+  .voice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+  .voice {
+    display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--bg3); cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .voice:hover { border-color: #4a5162; }
+  .voice.selected { border-color: var(--accent); background: #1e2a42; box-shadow: 0 0 0 1px rgba(79,140,255,.35) inset; }
+  .voice .vname { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .voice .vdesc { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .voice .vmeta { color: #7f8696; font-size: 11px; margin-top: 4px; font-family: Consolas, monospace; }
+  .pill {
+    display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; background: var(--chip);
+    color: #b9c0cf; border: 1px solid var(--line); font-weight: 400;
+  }
+  .pill.female { background: #3a2230; color: #ffb3c9; border-color: #5a3044; }
+  .pill.male { background: #1f3046; color: #9cc8ff; border-color: #2f4a6b; }
+  .pill.custom { background: #2f2a1c; color: #ffd479; border-color: #5a4a22; }
+  .btn {
+    border: 1px solid var(--line); background: var(--bg3); color: var(--text);
+    padding: 6px 12px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 12px;
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  }
+  .btn:hover { background: #2d323d; border-color: #465064; }
+  .btn.primary { background: var(--accent2); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: var(--accent); }
+  .btn.ghost { background: transparent; }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+  .btn.danger { color: #ff9aa5; border-color: #5a2e36; }
+  .btn.danger:hover { background: #3a2228; }
+
+  input[type=range] { accent-color: var(--accent); }
+  .val { color: var(--muted); font-size: 12px; width: 44px; text-align: right; font-family: Consolas, monospace; }
+  input[type=text] {
+    background: #14161a; border: 1px solid var(--line); color: var(--text);
+    border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 13px; outline: none;
+  }
+  input[type=text]:focus { border-color: var(--accent); }
+
+  /* tasks */
+  .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .task {
+    display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--bg3); margin-bottom: 8px;
+  }
+  .task .ttitle { flex: 1; min-width: 0; }
+  .task .ttitle .t1 { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .task .ttitle .t2 { color: var(--muted); font-size: 11px; margin-top: 2px; font-family: Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .task.off { opacity: .55; }
+  .seg { display: inline-flex; background: #14161a; border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+  .seg button {
+    background: transparent; border: 0; color: var(--muted); padding: 5px 10px; border-radius: 6px;
+    cursor: pointer; font: inherit; font-size: 12px;
+  }
+  .seg button.active { background: var(--accent2); color: #fff; }
+
+  /* history */
+  .hist { display: flex; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .hist:last-child { border-bottom: 0; }
+  .hist .time { color: var(--muted); font-size: 12px; width: 92px; flex: none; font-family: Consolas, monospace; }
+  .hist .body { flex: 1; min-width: 0; }
+  .hist .htitle { font-size: 13px; font-weight: 600; }
+  .hist .hprev { color: var(--muted); font-size: 12px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hist .hmeta { color: #7f8696; font-size: 11px; margin-top: 3px; }
+  .empty { color: var(--muted); text-align: center; padding: 26px 0; font-size: 13px; }
+  .queuebar {
+    display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px;
+    background: #1b2234; border: 1px solid #2b3a5c; color: #bcd0ff; font-size: 12px; margin-bottom: 12px;
+  }
+  .toast {
+    position: fixed; right: 20px; bottom: 20px; background: #24324d; border: 1px solid #3d5278;
+    color: #dbe7ff; padding: 10px 16px; border-radius: 10px; font-size: 13px;
+    box-shadow: 0 8px 30px rgba(0,0,0,.4); opacity: 0; transform: translateY(8px);
+    transition: .2s; pointer-events: none; z-index: 99;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  footer { color: #6d7382; font-size: 11px; text-align: center; padding: 0 0 10px; flex: none; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: #2f333d; border-radius: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+</style>
+</head>
+<body>
+<header>
+  <h1>任务语音播报</h1>
+  <span class="sub">CodeBuddy / WorkBuddy 任务完成后自动播报</span>
+  <div class="spacer"></div>
+  <span class="badge" id="masterBadge"><span class="dot" id="masterDot"></span><span id="masterText">总开关</span></span>
+  <div class="switch" title="总开关"><input type="checkbox" id="masterSwitch"><span class="track" onclick="document.getElementById('masterSwitch').click()"></span></div>
+</header>
+
+<nav class="tabs">
+  <button data-tab="voices" class="active">音色</button>
+  <button data-tab="clients">客户端开关</button>
+  <button data-tab="tasks">任务标签</button>
+  <button data-tab="history">播报记录</button>
+</nav>
+
+<main>
+  <!-- 音色 -->
+  <section id="tab-voices" class="active">
+    <div class="card">
+      <h2>选音色</h2>
+      <div class="hint">点卡片选中（立即生效，下一次播报就用它）；点「试听」立刻听效果。</div>
+      <div id="voiceGroups"></div>
+    </div>
+    <div class="card">
+      <h2>语速与播报设置</h2>
+      <div class="row">
+        <span class="label">语速</span>
+        <input type="range" id="rateRange" min="-30" max="30" step="5" style="width:220px">
+        <span class="val" id="rateVal">-10%</span>
+        <button class="btn small" id="rateReset">恢复默认(-10%)</button>
+      </div>
+      <div class="row">
+        <span class="label">播报字数</span>
+        <input type="range" id="maxRange" min="60" max="400" step="20" style="width:220px">
+        <span class="val" id="maxVal">200</span>
+        <span style="color:#7f8696;font-size:12px">最多念多少字，超出自动在句号处截断</span>
+      </div>
+      <div class="row">
+        <span class="label">播报前</span>
+        <label class="row" style="gap:8px"><div class="switch"><input type="checkbox" id="dingSwitch"><span class="track" onclick="document.getElementById('dingSwitch').click()"></span></div> 响一声提示音</label>
+        <label class="row" style="gap:8px;margin-left:10px"><div class="switch"><input type="checkbox" id="titleSwitch"><span class="track" onclick="document.getElementById('titleSwitch').click()"></span></div> 先念任务标题</label>
+      </div>
+      <div class="row">
+        <span class="label">标题前缀</span>
+        <input type="text" id="prefixInput" style="width:240px" placeholder="如：任务完成，">
+        <span style="color:#7f8696;font-size:12px">念标题前加的口头语，留空则直接念标题</span>
+      </div>
+      <div class="row">
+        <button class="btn primary" id="testBtn">▶ 测试播报</button>
+        <span style="color:#7f8696;font-size:12px" id="testStatus"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 客户端开关 -->
+  <section id="tab-clients">
+    <div class="card">
+      <h2>哪个软件的播报要开？</h2>
+      <div class="hint">每个开关独立生效。比如只想听 CodeBuddy 的、关掉 WorkBuddy 的，就关掉下面那个。</div>
+      <div class="row" id="clientCards" style="align-items:stretch"></div>
+    </div>
+    <div class="card">
+      <h2>其它</h2>
+      <div class="row">
+        <span class="label">总开关</span>
+        <label class="row" style="gap:8px"><div class="switch"><input type="checkbox" id="masterSwitch2"><span class="track" onclick="document.getElementById('masterSwitch2').click()"></span></div> 全部读出关闭/开启（关闭后仍会记录，只是不出声）</label>
+      </div>
+      <div class="row">
+        <span class="label">黑名单目录</span>
+        <input type="text" id="cwdBlack" style="width:420px" placeholder="多个用英文逗号分隔，例如：scratch, test">
+        <button class="btn small" id="cwdSave">保存</button>
+      </div>
+      <div class="hint" style="margin-top:8px">路径里包含这些词的会话不播报（比如临时试验目录）。</div>
+    </div>
+  </section>
+
+  <!-- 任务标签 -->
+  <section id="tab-tasks">
+    <div class="card">
+      <div class="toolbar">
+        <h2 style="margin:0">任务标签</h2>
+        <div class="seg" id="modeSeg" style="margin-left:8px">
+          <button data-mode="blacklist">黑名单模式（默认全播）</button>
+          <button data-mode="whitelist">白名单模式（只播勾选的）</button>
+        </div>
+        <div class="spacer"></div>
+        <input type="text" id="taskSearch" placeholder="搜索标题…" style="width:200px">
+        <button class="btn small" id="refreshTasks">刷新列表</button>
+      </div>
+      <div class="hint" id="taskHint" style="margin-bottom:6px"></div>
+      <div class="hint" id="taskCount" style="margin-bottom:8px;color:#7fd3b4"></div>
+      <div id="taskList"></div>
+    </div>
+  </section>
+
+  <!-- 记录 -->
+  <section id="tab-history">
+    <div class="card">
+      <div class="toolbar">
+        <h2 style="margin:0">播报记录</h2>
+        <div class="spacer"></div>
+        <button class="btn small" id="clearHist">清空记录</button>
+      </div>
+      <div class="hint">最近 60 条。队列是后台单例按顺序播的，多个任务先后完成不会打架。</div>
+      <div id="histList"></div>
+    </div>
+  </section>
+</main>
+
+<footer>本面板只在本机 127.0.0.1 上运行 · 关闭这个窗口不影响播报 · 再次双击 panel.vbs 重新打开</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+let STATE = null;
+let WS = null;
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._tm); t._tm = setTimeout(() => t.classList.remove('show'), 1600);
+}
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  };
+  const r = await fetch(path, opt);
+  return r.json();
+}
+
+async function loadState() {
+  STATE = await api('/state');
+  renderAll();
+  connectWS();
+}
+
+function renderAll() {
+  if (!STATE) return;
+  renderMaster();
+  renderVoices();
+  renderSettings();
+  renderClients();
+  renderTasks();
+  renderHistory();
+  renderQueue();
+}
+
+/* ---------- 总开关 ---------- */
+function renderMaster() {
+  const on = STATE.config.enabled;
+  $('#masterSwitch').checked = on;
+  $('#masterSwitch2').checked = on;
+  $('#masterDot').className = 'dot ' + (on ? 'on' : 'off');
+  $('#masterText').textContent = on ? '总开关：开' : '总开关：关';
+}
+
+async function setMaster(on) {
+  await api('/set_config', { enabled: on });
+  STATE.config.enabled = on;
+  renderMaster(); renderClients();
+  toast(on ? '已开启全部播报' : '已关闭全部播报');
+}
+
+/* ---------- 音色 ---------- */
+function renderVoices() {
+  const cur = STATE.config.voice;
+  const groups = { '普通话': [], '方言': [], '港澳台': [] };
+  for (const v of STATE.voices) (groups[v.group] || (groups[v.group] = [])).push(v);
+  let html = '';
+  for (const [g, list] of Object.entries(groups)) {
+    if (!list.length) continue;
+    html += `<div style="margin:4px 0 8px;color:#9aa0ad;font-size:12px;font-weight:600">${g}</div>`;
+    html += '<div class="voice-grid">';
+    for (const v of list) {
+      const sel = v.id === cur;
+      const gp = v.gender === '女' ? 'female' : 'male';
+      html += `<div class="voice ${sel ? 'selected' : ''}" data-id="${v.id}">
+        <div style="flex:1;min-width:0">
+          <div class="vname">${v.name} <span class="pill ${gp}">${v.gender}</span> <span class="pill">${v.style}</span>${sel ? '<span class="pill custom">当前</span>' : ''}</div>
+          <div class="vdesc">${v.desc}</div>
+          <div class="vmeta">${v.id}</div>
+        </div>
+        <button class="btn small" data-preview="${v.id}">试听</button>
+      </div>`;
+    }
+    html += '</div>';
+  }
+  $('#voiceGroups').innerHTML = html;
+  $$('#voiceGroups .voice').forEach(el => {
+    el.addEventListener('click', async (e) => {
+      if (e.target.closest('[data-preview]')) return;
+      await pickVoice(el.dataset.id);
+    });
+  });
+  $$('#voiceGroups [data-preview]').forEach(b => {
+    b.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const r = await api('/preview', {
+        voice: b.dataset.preview, rate: STATE.config.rate, volume: STATE.config.volume
+      });
+      if (r.ok) toast('试听已加入队列，马上播放…');
+    });
+  });
+}
+
+async function pickVoice(id) {
+  const r = await api('/set_config', { voice: id });
+  if (r.ok) {
+    STATE.config.voice = r.config.voice;
+    renderVoices();
+    const v = STATE.voices.find(x => x.id === id);
+    toast('已切换音色：' + (v ? v.name : id));
+  }
+}
+
+/* ---------- 设置 ---------- */
+function renderSettings() {
+  const c = STATE.config;
+  const rate = parseInt(c.rate || '-10%') || -10;
+  $('#rateRange').value = rate; $('#rateVal').textContent = (rate > 0 ? '+' : '') + rate + '%';
+  $('#maxRange').value = c.max_chars || 200; $('#maxVal').textContent = c.max_chars || 200;
+  $('#dingSwitch').checked = !!c.play_ding;
+  $('#titleSwitch').checked = !!c.announce_title;
+  $('#prefixInput').value = c.title_announce_prefix || '';
+  $('#cwdBlack').value = (c.cwd_blacklist || []).join(', ');
+}
+
+let saveTimer = null;
+function scheduleSave(patch) {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    const r = await api('/set_config', patch);
+    if (r.ok) STATE.config = Object.assign({}, STATE.config, r.config);
+  }, 300);
+}
+
+$('#rateRange').addEventListener('input', e => {
+  const v = parseInt(e.target.value);
+  $('#rateVal').textContent = (v > 0 ? '+' : '') + v + '%';
+  scheduleSave({ rate: (v >= 0 ? '+' : '') + v + '%' });
+});
+$('#rateReset').addEventListener('click', async () => {
+  const r = await api('/set_config', { rate: '-10%' });
+  if (r.ok) { STATE.config = Object.assign({}, STATE.config, r.config); renderSettings(); toast('语速已恢复 -10%'); }
+});
+$('#maxRange').addEventListener('input', e => {
+  const v = parseInt(e.target.value);
+  $('#maxVal').textContent = v;
+  scheduleSave({ max_chars: v });
+});
+$('#dingSwitch').addEventListener('change', async e => {
+  const r = await api('/set_config', { play_ding: e.target.checked });
+  if (r.ok) STATE.config = Object.assign({}, STATE.config, r.config);
+});
+$('#titleSwitch').addEventListener('change', async e => {
+  const r = await api('/set_config', { announce_title: e.target.checked });
+  if (r.ok) STATE.config = Object.assign({}, STATE.config, r.config);
+});
+$('#prefixInput').addEventListener('change', async e => {
+  const r = await api('/set_config', { title_announce_prefix: e.target.value });
+  if (r.ok) { STATE.config = Object.assign({}, STATE.config, r.config); toast('标题前缀已保存'); }
+});
+$('#masterSwitch').addEventListener('change', e => setMaster(e.target.checked));
+$('#masterSwitch2').addEventListener('change', e => setMaster(e.target.checked));
+$('#testBtn').addEventListener('click', async () => {
+  const r = await api('/test', { target: 'main' });
+  if (r.ok) {
+    $('#testStatus').textContent = '已加入队列，约 2 秒后开始播报…';
+    setTimeout(() => $('#testStatus').textContent = '', 4000);
+  }
+});
+
+/* ---------- 客户端 ---------- */
+const CLIENTS = [
+  { key: 'CodeBuddy', name: 'CodeBuddy', icon: 'C', desc: 'CodeBuddy IDE / 命令行里的对话' },
+  { key: 'WorkBuddy', name: 'WorkBuddy', icon: 'W', desc: 'WorkBuddy 桌面版 / Claw 里的对话' },
+];
+function clientList() {
+  return (STATE && STATE.clients && STATE.clients.length) ? STATE.clients : CLIENTS;
+}
+function clientLabel(key) {
+  const c = clientList().find(x => x.key === key);
+  return c ? (c.name || c.key) : key;
+}
+function renderClients() {
+  const cen = STATE.config.client_enabled || {};
+  $('#clientCards').innerHTML = clientList().map(c => {
+    const on = !!cen[c.key];
+    return `<div class="client-card ${on ? 'on' : ''}">
+      <div class="icon">${escapeHtml(c.icon || (c.name || '?').slice(0, 1))}</div>
+      <div style="flex:1;min-width:0">
+        <div class="name">${escapeHtml(c.name || c.key)}</div>
+        <div class="desc">${escapeHtml(c.desc || '')}</div>
+      </div>
+      <div class="switch"><input type="checkbox" data-client="${escapeHtml(c.key)}" ${on ? 'checked' : ''}><span class="track" onclick="this.previousElementSibling.click()"></span></div>
+    </div>`;
+  }).join('');
+  $$('[data-client]').forEach(inp => {
+    inp.addEventListener('change', async () => {
+      const r = await api('/set_client', { client: inp.dataset.client, enabled: inp.checked });
+      if (r.ok) {
+        STATE.config = Object.assign({}, STATE.config, r.config);
+        renderClients(); renderMaster();
+        toast(inp.dataset.client + (inp.checked ? ' 播报已开启' : ' 播报已关闭'));
+      }
+    });
+  });
+}
+$('#cwdSave').addEventListener('click', async () => {
+  const arr = $('#cwdBlack').value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+  const r = await api('/set_config', { cwd_blacklist: arr });
+  if (r.ok) { STATE.config = Object.assign({}, STATE.config, r.config); toast('已保存'); }
+});
+
+/* ---------- 任务标签 ---------- */
+function taskEnabled(sid) {
+  const wl = STATE.task_whitelist || [], bl = STATE.task_blacklist || [];
+  if (STATE.task_whitelist_mode) return wl.includes(sid);
+  return !bl.includes(sid);
+}
+function renderTasks() {
+  const q = ($('#taskSearch').value || '').trim().toLowerCase();
+  const mode = STATE.task_whitelist_mode;
+  $('#modeSeg').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.mode === (mode ? 'whitelist' : 'blacklist')));
+  $('#taskHint').textContent = mode
+    ? '白名单模式：只有下面勾选（打开）的任务会播报，其它一律不播。'
+    : '黑名单模式（默认）：全部都播，只有被关掉（关闭）的任务不播。';
+  const all = (STATE.tasks || []).reduce((acc, t) => { const k = t.session_id; if (!acc._seen) acc._seen = {}; if (!acc._seen[k]) { acc._seen[k] = 1; acc.push(t); } return acc; }, []);
+  const total = all.length, onCount = all.filter(t => taskEnabled(t.session_id)).length;
+  $('#taskCount').textContent = total ? `共 ${total} 个任务，${onCount} 个会播报` : '';
+  const list = all.filter(t => !q || (t.title || '').toLowerCase().includes(q) || t.session_id.toLowerCase().includes(q));
+  if (!list.length) { $('#taskList').innerHTML = '<div class="empty">没有匹配的任务</div>'; return; }
+  $('#taskList').innerHTML = list.map(t => {
+    const on = taskEnabled(t.session_id);
+    const d = new Date(t.mtime * 1000);
+    const ts = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    const src = t.title_source === 'custom' ? '自定义标题' : (t.title_source === 'ai' ? 'AI 标题' : '目录名');
+    return `<div class="task ${on ? '' : 'off'}" data-sid="${t.session_id}">
+      <div class="switch"><input type="checkbox" ${on ? 'checked' : ''}><span class="track" onclick="this.previousElementSibling.click()"></span></div>
+      <div class="ttitle">
+        <div class="t1" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</div>
+        <div class="t2">${clientLabel(t.client)} · ${src} · ${ts} · ${t.session_id.slice(0, 8)}</div>
+      </div>
+    </div>`;
+  }).join('');
+  $$('#taskList .task').forEach(el => {
+    const inp = el.querySelector('input');
+    inp.addEventListener('change', async () => {
+      const r = await api('/toggle_task', { session_id: el.dataset.sid });
+      if (r.ok) {
+        STATE.task_blacklist = r.config.task_blacklist;
+        STATE.task_whitelist = r.config.task_whitelist;
+        renderTasks();
+        const t = STATE.tasks.find(x => x.session_id === el.dataset.sid);
+        toast((t ? t.title : '任务') + (taskEnabled(el.dataset.sid) ? '：开启播报' : '：关闭播报'));
+      }
+    });
+  });
+}
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+$('#taskSearch').addEventListener('input', renderTasks);
+$('#refreshTasks').addEventListener('click', async () => {
+  if (WS && WS.readyState === 1) {
+    toast('正在重新扫描…');
+    WS.send(JSON.stringify({ type: 'reload_tasks' }));
+    return;
+  }
+  toast('正在重新扫描…');
+  const r = await api('/tasks');
+  STATE.tasks = r.tasks; STATE.task_blacklist = r.task_blacklist;
+  STATE.task_whitelist_mode = r.task_whitelist_mode; STATE.task_whitelist = r.task_whitelist;
+  if (r.clients) STATE.clients = r.clients;
+  renderClients(); renderTasks(); toast('列表已刷新');
+});
+$('#modeSeg').querySelectorAll('button').forEach(b => {
+  b.addEventListener('click', async () => {
+    const wl = b.dataset.mode === 'whitelist';
+    const r = await api('/set_config', { task_whitelist_mode: wl });
+    if (r.ok) { STATE.task_whitelist_mode = wl; renderTasks(); toast(wl ? '已切换为白名单模式' : '已切换为黑名单模式'); }
+  });
+});
+/* 白名单模式下点任务 = 加入白名单；黑名单模式下点任务 = 加入黑名单 */
+/* /toggle_task 已经在服务端按模式处理 */
+
+/* ---------- 记录 ---------- */
+function renderHistory() {
+  const h = STATE.history || [];
+  if (!h.length) { $('#histList').innerHTML = '<div class="empty">还没有播报记录</div>'; return; }
+  $('#histList').innerHTML = h.map(x => {
+    const t = (x.ts || '').slice(11, 19);
+    const title = x.title || (x.session_id ? x.session_id.slice(0, 8) : '（无标题）');
+    const prev = x.preview || '';
+    let meta = [];
+    if (x.client) meta.push(clientLabel(x.client));
+    if (x.voice) meta.push((STATE.voice_names || {})[x.voice] || x.voice);
+    if (x.chars) meta.push(x.chars + ' 字');
+    if (x.elapsed) meta.push('耗时 ' + x.elapsed + 's');
+    if (x.waited && x.waited > 0.5) meta.push('排队 ' + x.waited + 's');
+    if (x.skipped) meta.push('跳过：' + x.skipped);
+    if (x.msg && x.msg !== 'ok' && x.msg !== 'silent') meta.push(x.msg);
+    const okdot = x.ok === false ? '<span style="color:#ff5d6c">✗</span>' : (x.skipped ? '<span style="color:#f0b429">○</span>' : '<span style="color:#35c98a">✓</span>');
+    return `<div class="hist">
+      <div class="time">${t}</div>
+      <div class="body">
+        <div class="htitle">${okdot} ${escapeHtml(title)}</div>
+        <div class="hprev">${escapeHtml(prev)}</div>
+        <div class="hmeta">${escapeHtml(meta.join(' · '))}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+$('#clearHist').addEventListener('click', async () => {
+  await api('/clear_history', {});
+  STATE.history = []; renderHistory(); toast('记录已清空');
+});
+
+/* ---------- 队列 ---------- */
+function renderQueue() {
+  const q = STATE.queue || {};
+  let bar = document.getElementById('queuebar');
+  if (!q.pending) { if (bar) bar.remove(); return; }
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = 'queuebar'; bar.className = 'queuebar';
+    $('main').prepend(bar);
+  }
+  const ts = (q.pending_titles || []).filter(Boolean);
+  bar.textContent = `队列中还有 ${q.pending} 条等待播报` + (q.worker_alive ? '，正在依次播放…' : '')
+    + (ts.length ? '：' + ts.join(' → ') : '');
+}
+
+/* ---------- WebSocket / 轮询 ---------- */
+let wsFails = 0, polling = false;
+function startPolling() {
+  if (polling) return;
+  polling = true;
+  setInterval(async () => {
+    try {
+      const h = await api('/history');
+      if (h && h.history) { STATE.history = h.history; renderHistory(); }
+      const s = await api('/state');
+      if (s && s.config) {
+        STATE.config = s.config; STATE.queue = s.queue || STATE.queue;
+        STATE.tasks = s.tasks || STATE.tasks;
+        STATE.task_blacklist = s.task_blacklist || STATE.task_blacklist;
+        STATE.task_whitelist_mode = s.task_whitelist_mode; STATE.task_whitelist = s.task_whitelist || STATE.task_whitelist;
+        if (s.clients) STATE.clients = s.clients;
+        renderQueue(); renderHistory();
+      }
+    } catch (e) {}
+  }, 2000);
+}
+function connectWS() {
+  if (WS) try { WS.close(); } catch (e) {}
+  if (!STATE || !STATE.ws_port) { startPolling(); return; }
+  try {
+    WS = new WebSocket('ws://127.0.0.1:' + STATE.ws_port + '/');
+    WS.onopen = () => { wsFails = 0; };
+    WS.onmessage = ev => {
+      try {
+        const m = JSON.parse(ev.data);
+        if (m.type === 'config' && m.config) {
+          STATE.config = Object.assign({}, STATE.config, m.config);
+          renderMaster(); renderVoices(); renderSettings(); renderClients();
+        } else if (m.type === 'queue' && m.state) {
+          STATE.queue = m.state; renderQueue();
+        } else if (m.type === 'tasks' && m.data) {
+          STATE.tasks = m.data.tasks; STATE.task_blacklist = m.data.task_blacklist;
+          STATE.task_whitelist_mode = m.data.task_whitelist_mode; STATE.task_whitelist = m.data.task_whitelist;
+          if (m.data.clients) STATE.clients = m.data.clients;
+          renderTasks();
+          toast('任务标签已刷新');
+        } else if (m.type === 'history') {
+          STATE.history = m.history; STATE.queue = m.queue || STATE.queue;
+          renderHistory(); renderQueue();
+        }
+      } catch (e) {}
+    };
+    WS.onerror = () => { wsFails += 1; if (wsFails >= 3) startPolling(); };
+    WS.onclose = () => {
+      if (wsFails >= 3) { startPolling(); return; }
+      setTimeout(connectWS, 3000);
+    };
+  } catch (e) { startPolling(); }
+}
+
+/* tabs */
+$$('nav.tabs button').forEach(b => b.addEventListener('click', () => {
+  $$('nav.tabs button').forEach(x => x.classList.toggle('active', x === b));
+  $$('section').forEach(s => s.classList.toggle('active', s.id === 'tab-' + b.dataset.tab));
+}));
+if (location.hash && location.hash.startsWith('#tab-')) {
+  const t = document.querySelector(`nav.tabs button[data-tab="${location.hash.slice(5)}"]`);
+  if (t) t.click();
+}
+
+loadState();
+</script>
+</body>
+</html>
